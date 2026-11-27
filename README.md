@@ -21,8 +21,7 @@ immediately, and a tree you never visited works too. Both kinds can coexist.
 ## Install
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/ikko/cdc/main/install.sh | bash      # the latest release
-git clone https://github.com/ikko/cdc.git && cd cdc && bash install.sh              # or from a clone
+curl -fsSL https://raw.githubusercontent.com/ikko/cdc/main/install.sh | bash
 ```
 
 Then open a new shell. Works in **bash** (≥ 4.4) and **zsh**: the [installer](install.sh) sets up each one you have
@@ -36,26 +35,31 @@ file, so the last line is yours. Either the `.deb`:
 ```bash
 curl -fsSLO "https://github.com/ikko/cdc/releases/latest/download/cdc_$(dpkg --print-architecture).deb"
 sudo apt install "./cdc_$(dpkg --print-architecture).deb"
-echo 'eval "$(cdc-scan init bash)"' >>~/.bashrc      # zsh: eval "$(cdc-scan init zsh)" in ~/.zshrc
+echo 'eval "$(cdc-scan init bash)"' >>~/.bashrc
+# zsh: eval "$(cdc-scan init zsh)" in ~/.zshrc
 ```
 
 or the signed apt repository, which `apt upgrade` then keeps current (its key's fingerprint:
-`C8A3 7DED E5B6 84FC 85EA 32D4 5946 7FD3 DB4B 699D`; check with `gpg --show-keys /etc/apt/keyrings/cdc.asc`):
+
+`C8A3 7DED E5B6 84FC 85EA 32D4 5946 7FD3 DB4B 699D`; 
+
+check with `gpg --show-keys /etc/apt/keyrings/cdc.asc`):
 
 ```bash
 sudo install -d /etc/apt/keyrings
 sudo curl -fsSLo /etc/apt/keyrings/cdc.asc https://ikko.github.io/cdc/cdc.asc
-printf 'Types: deb\nURIs: https://ikko.github.io/cdc\nSuites: stable\nComponents: main\nSigned-By: /etc/apt/keyrings/cdc.asc\n' |
-  sudo tee /etc/apt/sources.list.d/cdc.sources
+printf 'Types: deb\nURIs: https://ikko.github.io/cdc\nSuites: stable\nComponents: main\nSigned-By: /etc/apt/keyrings/cdc.asc\n' | sudo tee /etc/apt/sources.list.d/cdc.sources
 sudo apt update && sudo apt install cdc
 echo 'eval "$(cdc-scan init bash)"' >>~/.bashrc
 ```
 
 (`tests/e2e/apt.sh` runs these lines against a local signed repository: install, `apt upgrade`, a wrong key refused.)
 
-**From source without the installer:** `cargo build --release` in `scanner/` (Rust ≥ 1.80, no dependencies), put
-`cdc-scan` on your `PATH`, and add `eval "$(cdc-scan init bash)"` to `~/.bashrc` or `eval "$(cdc-scan init zsh)"` to
-`~/.zshrc`.
+**From source without the installer:** 
+- `cargo build --release` in `scanner/` (Rust ≥ 1.80, no dependencies),
+- put `cdc-scan` on your `PATH`, and
+- add `eval "$(cdc-scan init bash)"` to `~/.bashrc`
+- or `eval "$(cdc-scan init zsh)"` to `~/.zshrc`.
 
 **Platforms:** prebuilt, checksummed binaries for Linux x86_64/aarch64 (glibc and static musl), armv7 (32-bit
 Raspberry Pi OS) and riscv64 (these two tested under emulation only), and macOS x86_64/arm64 (tested on macOS 15
@@ -143,9 +147,10 @@ cdc() {   # the core of cdc: the newest dir named $1 or $1.* below $HOME
 Details: [docs/DETAILS.md#installsh](docs/DETAILS.md#installsh).
 
 ## More
-[docs/DETAILS.md](docs/DETAILS.md) (semantics, platforms, speed, tests) · [CONTRIBUTING.md](CONTRIBUTING.md) ·
-[SECURITY.md](SECURITY.md) (reporting a vulnerability) ·
-[releases](https://github.com/ikko/cdc/releases) (binaries, `.deb`, `cdc.tar.gz`; verify with
-`gh attestation verify cdc.tar.gz -R ikko/cdc`)
+- [docs/DETAILS.md](docs/DETAILS.md) (semantics, platforms, speed, tests) ·
+- [CONTRIBUTING.md](CONTRIBUTING.md)
+- [SECURITY.md](SECURITY.md) (reporting a vulnerability)
+- [releases](https://github.com/ikko/cdc/releases) (binaries, `.deb`, `cdc.tar.gz`;
+  -  verify with `gh attestation verify cdc.tar.gz -R ikko/cdc`)
 
 Licence: [Apache-2.0](LICENSE), © 2026 Miklos Beky <miklos.beky@gmail.com> ([NOTICE](NOTICE)).
