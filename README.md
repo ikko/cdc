@@ -14,8 +14,9 @@ database to warm up: it works on the first call.
 ~$ cdc pro<TAB>           # complete names from a live scan
 ```
 
-**Why not [zoxide](https://github.com/ajeetdsouza/zoxide), [autojump](https://github.com/wting/autojump), [z](https://github.com/rupa/z)?** They return where you *went* most often. cdc returns what *exists*, newest first, so
-a fresh clone or `project.3` wins immediately, and a tree you never visited works too. Both kinds can coexist.
+**Why not [zoxide](https://github.com/ajeetdsouza/zoxide), [autojump](https://github.com/wting/autojump), [z](https://github.com/rupa/z)?**
+They return where you *went* most often. cdc returns what *exists*, newest first, so a fresh clone or `project.3` wins
+immediately, and a tree you never visited works too. Both kinds can coexist.
 
 ## Install
 
@@ -24,27 +25,13 @@ curl -fsSL https://raw.githubusercontent.com/ikko/cdc/main/install.sh | bash    
 git clone https://github.com/ikko/cdc.git && cd cdc && bash install.sh              # or from a clone
 ```
 
-Then open a new shell. Works in **bash** (≥ 4.4) and **zsh**: the [installer](install.sh) sets up each one you have.
-The first line installs the latest [release](https://github.com/ikko/cdc/releases): prebuilt for Linux and macOS,
-no Rust needed (where no binary fits, it builds with cargo).
+Then open a new shell. Works in **bash** (≥ 4.4) and **zsh**: the [installer](install.sh) sets up each one you have
+and tells you if something else in your shell is already called `cdc`. The first line installs the latest
+[release](https://github.com/ikko/cdc/releases): prebuilt for Linux and macOS, no Rust needed (where no binary fits,
+it builds with cargo). Updating and removing: [below](#update-and-uninstall).
 
-**Update:** `cdc -u` fetches the latest from where cdc was installed (the release, or the git repository it was
-cloned from; a release download needs curl or wget), installs it in place and loads it into the running shell;
-`cdc -u <name>` then jumps. A git install that is current says "up to date" without cloning. Rerunning either
-install line does the same: it finds the existing install (also one made with `--prefix`) and updates it, never a
-second copy beside it. From a clone, a newer version asks before it upgrades (`-y` skips the question). A package
-updates with its manager.
-**Uninstall:** `bash ~/.local/share/cdc/install.sh --uninstall` removes the install directory and cdc's block from
-your rc files, and names what it keeps: the cache, history and walk records (`~/.local/cdc.dirs`, `cdc.history`,
-`cdc.walks`) and your `~/.cdcignore`. Add `--purge` to remove those four files as well (also later, with the
-`install.sh` of a clone or release). Nothing else was written. The installer tells you
-if something else in your shell is already called `cdc`. Details: [docs/DETAILS.md#installsh](docs/DETAILS.md#installsh).
-
-Without the installer (a package, or `cargo build` with `cdc-scan` on your `PATH`), one line in `~/.bashrc` or
-`~/.zshrc` sets it up: `eval "$(cdc-scan init bash)"` or `eval "$(cdc-scan init zsh)"`.
-
-**Debian, Ubuntu** (amd64, arm64). The package holds the
-engine and the man page; a package cannot edit your rc file, so the last line is yours. Either the `.deb`:
+**Debian, Ubuntu** (amd64, arm64): the package holds the engine and the man page; a package cannot edit your rc
+file, so the last line is yours. Either the `.deb`:
 
 ```bash
 curl -fsSLO "https://github.com/ikko/cdc/releases/latest/download/cdc_$(dpkg --print-architecture).deb"
@@ -64,18 +51,15 @@ sudo apt update && sudo apt install cdc
 echo 'eval "$(cdc-scan init bash)"' >>~/.bashrc
 ```
 
-`tests/e2e/apt.sh` runs the repository lines against a local signed repository (install, `apt upgrade`, a wrong key
-refused); the two URLs are filled by `release.yml` on a tag.
+(`tests/e2e/apt.sh` runs these lines against a local signed repository: install, `apt upgrade`, a wrong key refused.)
 
-To remove the package: `sudo apt remove cdc`, delete the `eval "$(cdc-scan init …)"` line from your rc file and, if
-you added the repository, `sudo rm /etc/apt/sources.list.d/cdc.sources /etc/apt/keyrings/cdc.asc`. A package never
-touches a home directory, so the four files named under Uninstall stay until you delete them.
+**From source without the installer:** `cargo build --release` in `scanner/` (Rust ≥ 1.80, no dependencies), put
+`cdc-scan` on your `PATH`, and add `eval "$(cdc-scan init bash)"` to `~/.bashrc` or `eval "$(cdc-scan init zsh)"` to
+`~/.zshrc`.
 
-The engine, `cdc-scan` (Rust, no dependencies), is built with `cargo` (Rust ≥ 1.80) from a clone; release archives will
-carry checksummed binaries that need no Rust: Linux x86_64/aarch64 (glibc and static musl), armv7 (32-bit Raspberry
-Pi OS) and riscv64 (glibc; these two tested under emulation only), and macOS x86_64/arm64.
-macOS works (tested on an Intel Mac with macOS 15; the arm64 binary builds but has not run on Apple Silicon yet).
-On Windows use WSL.
+**Platforms:** prebuilt, checksummed binaries for Linux x86_64/aarch64 (glibc and static musl), armv7 (32-bit
+Raspberry Pi OS) and riscv64 (these two tested under emulation only), and macOS x86_64/arm64 (tested on macOS 15
+Intel and macOS 26 Apple Silicon). Elsewhere the installer builds with cargo. On Windows use WSL.
 
 ## Usage
 
@@ -87,16 +71,15 @@ On Windows use WSL.
 | `cdc -g <name>` | search from the git repository root |
 | `cdc -v ...` | say how the answer was found: from the cache, or by a walk (threads, dirs, time) |
 | `cdc -p ...` | print the directory landed in, like `pwd` (also with `-`, `+`) |
-| `cdc -u [...]` | update cdc, then run the rest (see [Install](#install)) |
+| `cdc -u [...]` | update cdc, then run the rest (see [Update](#update-and-uninstall)) |
 | `cdc` | pick from history and cache with `fzf` |
 | `cdc -` / `cdc +` | back / forward in history (shared by all shells) |
 | `cdc -l [substr]` · `cdc -H [n]` · `cdc -i` | list cache · history · ignore globs |
 | `cdc -h` · `man cdc` | full reference |
 | `cdc -- <name>` | a name starting with `-` |
 
-**fzf is optional.** Only `cdc` without arguments needs it (the picker; without fzf it prints the usage line);
-TAB completion and everything else do not. cdc does not install it:
-`sudo apt install fzf` · `sudo dnf install fzf` · `sudo pacman -S fzf` · `sudo apk add fzf` · `brew install fzf`.
+**fzf is optional.** Only a bare `cdc` (the picker) needs it; without fzf it prints the usage line. cdc does not
+install it; when fzf is missing, the installer prints the command for your system (e.g. `sudo apt install fzf`, `brew install fzf`).
 It works at once, also in shells already open (test `fzf-late`).
 
 Lookups are cached (milliseconds); a miss, or a name not walked for a day, walks the tree in parallel. A new
@@ -136,6 +119,28 @@ cdc() {   # the core of cdc: the newest dir named $1 or $1.* below $HOME
 | anyone's directory can win (`/tmp/build`) | only yours or root's, and not below a stranger's directory (a shared project group makes a colleague's fine) |
 | GNU only; equal times: any order; `cdc café` misses a `café` whose `é` is stored as `e` + accent (macOS copies) | macOS too; equal times: by path; an accented letter matches in both stored forms |
 | that is all | history `-`/`+` across shells, fzf picker, TAB completion, `-g`, `-r`, `-u` |
+
+## Update and uninstall
+
+**Update**
+- `cdc -u` fetches the latest from where cdc came from (the release, or the git repository it was cloned from),
+  installs it in place and loads it into the running shell; `cdc -u <name>` then jumps. A release download needs
+  curl or wget; a git install that is current says "up to date" without cloning.
+- Rerunning an install line does the same: it finds the existing install (also one made with `--prefix`) and updates
+  it, never a second copy beside it. From a clone, a newer version asks first (`-y` skips the question).
+- A package updates with its manager.
+
+**Uninstall**
+- `bash ~/.local/share/cdc/install.sh --uninstall` removes the install directory and cdc's block from your rc files.
+  Nothing else was written.
+- It keeps your data and names it: the cache, history and walk records (`~/.local/cdc.dirs`, `cdc.history`,
+  `cdc.walks`) and `~/.cdcignore`. `--uninstall --purge` removes these four as well, also later, with the
+  `install.sh` of a clone or release.
+- A package: `sudo apt remove cdc`, then delete the `eval "$(cdc-scan init …)"` line from your rc file; with the
+  repository also `sudo rm /etc/apt/sources.list.d/cdc.sources /etc/apt/keyrings/cdc.asc`. A package never touches
+  a home directory, so the four files stay until you delete them.
+
+Details: [docs/DETAILS.md#installsh](docs/DETAILS.md#installsh).
 
 ## More
 [docs/DETAILS.md](docs/DETAILS.md) (semantics, platforms, speed, tests) · [CONTRIBUTING.md](CONTRIBUTING.md) ·
