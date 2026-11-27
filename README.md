@@ -25,8 +25,8 @@ git clone https://github.com/ikko/cdc.git && cd cdc && bash install.sh          
 ```
 
 Then open a new shell. Works in **bash** (≥ 4.4) and **zsh**: the [installer](install.sh) sets up each one you have.
-Both lines work once the repository is public (until then: a clone with access). Without a published
-[release](https://github.com/ikko/cdc/releases) the first line falls back to a clone, which needs git and Rust.
+The first line installs the latest [release](https://github.com/ikko/cdc/releases): prebuilt for Linux and macOS,
+no Rust needed (where no binary fits, it builds with cargo).
 
 **Update:** `cdc -u` fetches the latest from where cdc was installed (the release, or the git repository it was
 cloned from; a release download needs curl or wget), installs it in place and loads it into the running shell;
@@ -43,7 +43,7 @@ if something else in your shell is already called `cdc`. Details: [docs/DETAILS.
 Without the installer (a package, or `cargo build` with `cdc-scan` on your `PATH`), one line in `~/.bashrc` or
 `~/.zshrc` sets it up: `eval "$(cdc-scan init bash)"` or `eval "$(cdc-scan init zsh)"`.
 
-**Debian, Ubuntu** (amd64, arm64; like the lines above, from the first public release on). The package holds the
+**Debian, Ubuntu** (amd64, arm64). The package holds the
 engine and the man page; a package cannot edit your rc file, so the last line is yours. Either the `.deb`:
 
 ```bash

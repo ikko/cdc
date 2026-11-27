@@ -5,8 +5,8 @@ Rust: all logic since the zsh port), `install.sh`.
 Trust boundary: cdc runs with the user's rights; untrusted input is **directory names** under the search root
 (cloned repos, unpacked archives, shared dirs such as `/tmp`, network mounts) and, later, **downloaded release artifacts**.
 
-Reporting a vulnerability: privately, never in a public issue. E-mail miklos.beky@gmail.com, or (once the repository
-is public) GitHub's private vulnerability reporting: Security tab → "Report a vulnerability".
+Reporting a vulnerability: privately, never in a public issue. E-mail miklos.beky@gmail.com, or GitHub's private
+vulnerability reporting: Security tab → "Report a vulnerability".
 
 ## Findings (2026-11-05; S14–S18: review of 2026-11-25, S17 and S18 fixed 2026-11-26)
 

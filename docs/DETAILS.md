@@ -76,15 +76,15 @@ macOS specifics:
 Build the binaries locally: `bash packaging/build-release.sh` (Docker, Debian 11 toolchain; empties `dist/`), then on a
 Mac `bash packaging/build-macos.sh` (both darwin targets; one `SHA256SUMS` for all eight). `bash packaging/build-archive.sh`
 packs `cdc.tar.gz`: the committed tree (`git archive HEAD`) plus `dist/`; it refuses binaries built from other sources.
-`release.yml` does all of this on a pushed tag `v*` (none exists before the launch) and publishes a GitHub release:
-the binaries, the `.deb` files and `cdc.tar.gz`, with artifact attestations once the repository is public
+`release.yml` does all of this on a pushed tag `v*` and publishes a GitHub release:
+the binaries, the `.deb` files and `cdc.tar.gz`, with artifact attestations
 (`gh attestation verify cdc.tar.gz -R ikko/cdc`). The steps of a release: [RELEASING.md](RELEASING.md).
 
 `cdc-scan init bash|zsh` prints the glue (embedded at build time) with its engine directory filled in; a package or
 `cargo build` needs only `eval "$(cdc-scan init bash)"` in the rc file. `install.sh` sources the files instead (no
 process per shell start).
 
-### Debian/Ubuntu packages and an apt repository (prepared; published by the first tag)
+### Debian/Ubuntu packages and an apt repository
 
 | Script | |
 |---|---|
@@ -96,7 +96,8 @@ The client setup is in the README (the `.deb` from the release, or the repositor
 `release.yml` on a tag `v*`: job `publish` adds `cdc_amd64.deb` and `cdc_arm64.deb` (names without the version, so
 `releases/latest/download/…` is one URL) to the release; job `apt` builds the repository with `apt-repo.sh`, signs
 it with the key in the secret `CDC_APT_GPG_KEY` and deploys it to GitHub Pages (skipped without the secret). The
-repository holds the newest version only. Neither has run yet: no tag exists.
+repository holds the newest version only. First run: v0.1.0 (2026-11-27); the README's `.deb` and apt lines, the
+`curl | bash` install, `cdc -u` and `gh attestation verify` were then run against it in clean containers.
 
 `tests/e2e/apt.sh` runs exactly this against a `file:` repository signed with a throwaway ed25519 key: install,
 the `init` line in bash (and zsh on Debian 13), a newer version taken by `apt upgrade`, and refusal of a client
@@ -187,7 +188,6 @@ bash tests/e2e/arch.sh            # armv7 and riscv64 binaries under qemu emulat
 The suite fails if a documented flag disappears from `cdc -h`, the man page or the README.
 
 CI (`.github/workflows/ci.yml`) runs all of this on every push: shellcheck, rustfmt, clippy `-D warnings`, the MSRV
-build, the suites on Ubuntu 24.04 (arm64 too once the repository is public), macOS (public, or a manual run: macOS
-minutes count 10x in a private repository) and the Docker e2e. `release.yml` builds the binaries and `.deb` files: a
+build, the suites on Ubuntu 24.04 (x86_64 and arm64) and macOS, and the Docker e2e. `release.yml` builds the binaries and `.deb` files: a
 manual run keeps them as a workflow artifact, a tag `v*` publishes a release (see above). Contributing:
 [CONTRIBUTING.md](../CONTRIBUTING.md).
