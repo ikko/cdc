@@ -1,0 +1,98 @@
+# CI: lint, MSRV, the full suite on Linux (+ arm64 and macOS when they cost no minutes, or on a manual run), Docker e2e.
+# Actions are pinned by commit; the Rust toolchain is the runner's rustup (no third-party action).
+name: ci
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CARGO_TERM_COLOR: never
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false   # no token in .git/config: the checkout is mounted into containers
+      - name: shellcheck
+        run: shellcheck -S warning install.sh shell/cdc.bash packaging/*.sh tests/*.sh tests/e2e/*.sh
+      - name: actionlint (workflow syntax; release.yml runs only on a tag, so a typo there shows nowhere else)
+        run: docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -no-color -oneline  # v1.7.12
+      - name: rustfmt, clippy
+        working-directory: scanner
+        run: cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings
+
+  msrv:   # README: Rust >= 1.80
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false   # no token in .git/config: the checkout is mounted into containers
+      - working-directory: scanner
+        run: rustup toolchain install 1.80 --profile minimal && cargo +1.80 build --locked
+
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:   # arm64 runners are free for public repositories only
+        os: ${{ fromJSON(github.event.repository.private && '["ubuntu-24.04"]' || '["ubuntu-24.04", "ubuntu-24.04-arm"]') }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false   # no token in .git/config: the checkout is mounted into containers
+      - name: zsh, groff, hu_HU locale (the locale-independence test)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq zsh groff-base locales >/dev/null
+          sudo locale-gen hu_HU.UTF-8 >/dev/null
+      - name: engine
+        working-directory: scanner
+        run: cargo build --release --locked && cargo test --release --locked
+      - run: CDC_REQUIRE_ZSH=1 bash tests/test_cdc.sh
+      - run: bash tests/test_install.sh
+      - run: python3 tests/test_interactive.py
+
+  macos:   # macOS minutes count 10x in private repositories: there only on a manual run
+    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false   # no token in .git/config: the checkout is mounted into containers
+      - name: bash >= 4.4 for the bash glue; GNU tools for the test harness only (cdc itself needs none)
+        run: |
+          brew install -q bash coreutils gnu-sed grep findutils
+          for p in coreutils gnu-sed grep findutils; do echo "$(brew --prefix)/opt/$p/libexec/gnubin" >>"$GITHUB_PATH"; done
+      - name: engine
+        working-directory: scanner
+        run: cargo build --release --locked && cargo test --release --locked
+      - run: CDC_REQUIRE_ZSH=1 bash tests/test_cdc.sh
+      - run: bash tests/test_install.sh
+      - run: python3 tests/test_interactive.py
+      - name: the macOS user path - /bin/bash 3.2 runs install.sh, zsh (the default shell) uses cdc
+        run: |
+          /bin/bash install.sh -y
+          mkdir -p ~/p/x.1
+          test "$(zsh -ic 'cdc x >/dev/null && pwd' </dev/null)" = "$HOME/p/x.1"
+
+  e2e:   # distros, bash 3.2/4.4/5.0, ownership, .deb + signed apt repository, emulated CPUs: all in Docker
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false   # no token in .git/config: the checkout is mounted into containers
+      - run: bash packaging/build-release.sh
+      - run: bash tests/e2e/run.sh
+      - run: bash tests/e2e/bash.sh
+      - run: bash tests/e2e/apt.sh
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          platforms: arm,riscv64
+      - name: armv7 and riscv64 binaries under emulation
+        run: CDC_REQUIRE_EMU=1 bash tests/e2e/arch.sh

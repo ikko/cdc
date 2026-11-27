@@ -1,0 +1,259 @@
+.TH CDC 1 2026-11-26 cdc "User Commands"
+.SH NAME
+cdc \- change directory to the Current one: the newest directory with a given name
+.SH SYNOPSIS
+.B cdc
+.RI [ from ]
+.I name
+.br
+.B cdc \-r
+.RI [ from ]
+.I name
+.br
+.B cdc \-g
+.I name
+.br
+.B cdc
+.RB [ \-p ]
+.RB [ \- | + ]
+.br
+.B cdc \-u
+.RI [ args ]
+.br
+.B cdc \-l
+.RI [ substr ]
+|
+.B \-H
+.RI [ n ]
+|
+.B \-i
+|
+.B \-h
+.SH DESCRIPTION
+.B cdc
+changes to the newest (by mtime) directory below
+.I from
+(default
+.BR $CDC_ROOT ,
+else
+.BR $HOME )
+named
+.I name
+or
+.IR name.* .
+It needs no training: it finds what exists, not where you went.
+Lookups are answered from a cache; a miss walks the tree in parallel and caches its newest 100 matches.
+.PP
+.B cdc
+is a shell function for bash (>= 4.4) and zsh, sourced from
+.I ~/.bashrc
+or
+.I ~/.zshrc
+as
+.B install.sh
+does, or set up with one line there (packages):
+.B eval """$(cdc\-scan init bash)"""
+or
+.BR "eval ""$(cdc\-scan init zsh)""" .
+The work is done by
+.BR cdc\-scan .
+.SH EXAMPLES
+.TP
+.B cdc project
+the newest directory named project or project.* below $HOME
+.TP
+.B cdc folder
+\&.../folder.2 if it is newer than folder and folder.1; never folderly
+.TP
+.B cdc folder.1
+exactly folder.1
+.TP
+.B cdc . build
+below the current directory
+.TP
+.B cdc ~/code app
+below ~/code
+.TP
+.BR "cdc \-" ,\  "cdc +"
+back, forward in the history
+.TP
+.B cdc \-r project
+rescan: a newer project.3 or checkout appeared since the last lookup
+.TP
+.B cdc \-g src
+below the root of the current git repository
+.TP
+.B cdc
+pick with
+.BR fzf (1)
+from history and cache
+.TP
+.B cdc pro<TAB>
+complete directory names
+.SH OPTIONS
+.TP
+.B \-r
+rescan: ignore and refresh the cache for this lookup
+.TP
+.B \-g
+search from the git repository root; takes no
+.I from
+.TP
+.B \-v
+say how the answer was found, on stderr: from the cache (cached matches, age of the last walk)
+or by a walk (threads, idle cores, directories, time)
+.TP
+.B \-p
+print the directory landed in, like
+.BR pwd (1),
+on stderr (also with \- and +; not after the
+.B fzf
+picker);
+.B CDC_PRINT=1
+makes it the default
+.TP
+.BI \-u " \fR[\fPargs\fR]\fP"
+update cdc from where
+.B install.sh
+installed it (the git repository it was cloned from, or the latest GitHub release), load it into
+this shell, then run
+.B cdc
+.I args
+if given; rerunning the installer updates the same install.
+A git install asks the remote first
+.RB ( "git ls\-remote" )
+and says "up to date" without a clone or build; a release download needs
+.BR curl (1)
+or
+.BR wget (1).
+Only for an install by
+.BR install.sh ;
+a package updates with its manager
+.TP
+.BR \- ,\  +
+back, forward in the history shared by all shells; each shell keeps its own position
+.TP
+.BI \-l " \fR[\fPsubstr\fR]\fP"
+list the cache; vanished directories are flagged [missing]
+.TP
+.BI \-H " \fR[\fPn\fR]\fP"
+show the last n (default 20) history lines; > marks this shell's position. n must be a positive number, else a
+warning on stderr says so and the last 20 are shown.
+When older lines are left out, a header on stderr says how many there are.
+.TP
+.B \-i
+list the active ignore globs
+.TP
+.BR \-h ,\  \-\-help
+full reference
+.TP
+.B \-\-
+end of options, for a name starting with \-
+.SH MATCHING
+.I name
+is literal.
+.I name.*
+matches at the dot boundary.
+Matching is case\-sensitive, also on macOS.
+Accented Latin letters (U+00C0\(enU+017F) match in either Unicode form,
+precomposed (what a terminal sends) or decomposed (letter + combining accent, as on HFS+ copies).
+The newest mtime wins; equal mtimes go to the bytewise smaller path.
+Only directories owned by you or by root can be the answer, and below a directory of another user
+(under the search root) only if its group is one of your supplementary groups, as in a shared project
+directory (your primary group does not count)
+(see
+.BR CDC_ANY_OWNER ).
+Symbolic links are not followed.
+.SH CACHE
+The cache answers for
+.I name
+only if it was walked at or above the search root within
+.B CDC_TTL
+hours; otherwise the root is walked again and its newest 100 matches are cached.
+A new sibling of a cached match is seen at once (its parent changed since the walk);
+a match created elsewhere is seen after the TTL, or at once with
+.BR "cdc \-r" .
+Vanished, ignored and foreign entries are purged when a lookup touches them.
+.SH IGNORE
+Ignored directories are neither entered nor offered.
+Built in: VCS metadata, package stores, build caches and toolchain homes of the common languages
+(node_modules, .venv, .cargo, .gradle, ...; see
+.BR "cdc \-i" ).
+In the ignore file: one glob per line
+.RB ( *
+and
+.BR ? ,
+matched against a single name), # comments, !glob drops a built\-in.
+.SH ENVIRONMENT
+.TP
+.B CDC_ROOT
+default search root (default $HOME)
+.TP
+.B CDC_SCAN
+path of
+.B cdc\-scan
+(default: next to the sourced file)
+.TP
+.B CDC_ANY_OWNER=1
+accept directories owned by other users
+.TP
+.B CDC_XDEV=1
+stay on the search root's filesystem: other mounts are not entered (their mount points can still match);
+recommended when slow or flaky network mounts live below the root
+.TP
+.B CDC_PRINT=1
+print the directory landed in after every lookup and history step (as
+.BR \-p )
+.TP
+.B CDC_TTL
+hours a walk keeps the cache trusted for its name (default 24; 0 = always)
+.TP
+.BR CDC_CACHE ,\  CDC_HISTORY ,\  CDC_IGNORE ,\  CDC_WALKS
+override the files below
+.PP
+Switches
+.RB ( CDC_ANY_OWNER ,\  CDC_XDEV ,\  CDC_PRINT )
+are off when unset, empty or 0.
+.SH FILES
+.TP
+.I ~/.local/cdc.dirs
+cache, newest discovered first, at most 5000 lines
+.TP
+.I ~/.local/cdc.history
+history, mode 600, one "epoch\-µs TAB path" line per visit; plain cd is logged by a prompt hook
+.TP
+.I ~/.cdcignore
+extra ignore globs
+.TP
+.I ~/.local/cdc.walks
+when each name was last walked below which root, at most 1000 lines
+.TP
+.I ~/.local/share/cdc/
+the install
+.RB ( $XDG_DATA_HOME/cdc ,
+or
+.B install.sh \-\-prefix
+.IR dir ):
+cdc.bash, cdc.zsh, cdc\-scan, man/, install.sh (for
+.BR "cdc \-u" ),
+VERSION, SOURCE (where updates come from: "git URL" or "release URL"),
+REVISION (the commit installed, or vVERSION)
+.PP
+To remove cdc:
+.B install.sh \-\-uninstall
+(the install and its rc blocks; the first four files above are kept and named), with
+.B \-\-purge
+those files too. A package is removed with its manager and leaves them.
+.SH EXIT STATUS
+0 ok, 1 not found or nothing to navigate, 2 usage error.
+.B cdc \-u
+returns 1 when cdc was not installed by install.sh, else the installer's status on failure: 2 usage or a refused prefix, 4 no engine for this platform,
+5 fetch failed (nothing changed), 6 another install is running, 7 the source has an older version than the
+installed one (CDC_DOWNGRADE=1 allows it).
+.SH BUGS
+Paths containing a newline are skipped.
+.SH SEE ALSO
+.BR bash (1),
+.BR zsh (1),
+.BR fzf (1),
+.BR zoxide (1)

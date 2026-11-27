@@ -1,0 +1,126 @@
+# Release build: binaries (Linux x86_64/aarch64: glibc, musl; armv7, riscv64: glibc; macOS), SHA256SUMS, .deb packages.
+# Manual run: workflow artifacts only. A pushed tag v* also publishes a GitHub release:
+# the binaries, the .debs and cdc.tar.gz (what install.sh fetches), attested when the repository is public
+# (verify: gh attestation verify cdc.tar.gz -R ikko/cdc). The tag also publishes the signed apt repository to GitHub
+# Pages (job apt), if the secret CDC_APT_GPG_KEY (an armored private key) exists and Pages is set to "GitHub Actions".
+name: release-build
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false   # no token in .git/config: the checkout is mounted into containers
+      - run: bash packaging/build-release.sh
+      - run: bash packaging/build-deb.sh
+      - run: cd dist && sha256sum -c SHA256SUMS && ls -l
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cdc-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
+
+  macos:   # x86_64 + aarch64 darwin binaries (the Apple SDK links both on one runner); its own SHA256SUMS
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false   # no token in .git/config: the checkout is mounted into containers
+      - run: bash packaging/build-macos.sh
+      - name: checksums, both architectures, the native one runs
+        run: |
+          cd dist && shasum -a 256 -c SHA256SUMS && file cdc-scan-*
+          "./cdc-scan-$(cat ../VERSION)-$(uname -m | sed s/arm64/aarch64/)-apple-darwin" --version
+          x="./cdc-scan-$(cat ../VERSION)-x86_64-apple-darwin"   # on an arm64 runner only Rosetta can run it
+          if arch -x86_64 /usr/bin/true 2>/dev/null; then arch -x86_64 "$x" --version
+          else echo "::notice::no Rosetta on this runner: the x86_64 binary was linked, not run"; fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cdc-macos-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
+
+  publish:   # only for a tag: one dist/ from both jobs, the archive, attestation, the GitHub release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build, macos]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write        # gh release create
+      id-token: write        # attestation: OIDC token for Sigstore
+      attestations: write
+      artifact-metadata: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false   # no token in .git/config: the checkout is mounted into containers
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: art
+      - name: one dist/ (the two jobs built from the same sources; SHA256SUMS merged)
+        run: |
+          set -euo pipefail
+          L=art/cdc-${{ github.sha }} M=art/cdc-macos-${{ github.sha }}
+          cmp "$L/SOURCES" "$M/SOURCES"
+          [ "v$(cat VERSION)" = "${GITHUB_REF_NAME}" ] || { echo "tag ${GITHUB_REF_NAME} != VERSION $(cat VERSION)"; exit 1; }
+          mkdir -p dist && cp "$L"/* "$M"/cdc-scan-* dist/ && cat "$L/SHA256SUMS" "$M/SHA256SUMS" >dist/SHA256SUMS
+          (cd dist && sha256sum -c SHA256SUMS)
+          bash packaging/build-archive.sh cdc.tar.gz
+          # names without the version: releases/latest/download/cdc_amd64.deb stays one URL (README)
+          for a in amd64 arm64; do cp "dist/cdc_$(cat VERSION)_$a.deb" "cdc_$a.deb"; done
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        if: ${{ !github.event.repository.private }}   # private repositories need GitHub Enterprise Cloud
+        with:
+          subject-path: |
+            cdc.tar.gz
+            cdc_*.deb
+            dist/cdc-scan-*
+            dist/*.deb
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "cdc ${GITHUB_REF_NAME#v}" \
+            --notes "Install: see the README. Verify: gh attestation verify cdc.tar.gz -R ikko/cdc" cdc.tar.gz cdc_*.deb dist/*
+
+  apt:   # only for a tag and with the signing key: the apt repository (the newest version) on GitHub Pages
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pages: write
+      id-token: write        # deploy-pages verifies where the deployment comes from
+    environment:
+      name: github-pages
+    env:
+      CDC_APT_GPG_KEY: ${{ secrets.CDC_APT_GPG_KEY }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false   # no token in .git/config: the checkout is mounted into containers
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cdc-${{ github.sha }}
+          path: dist
+      - name: signed repository (packaging/apt-repo.sh; the key lives in a directory removed with the runner)
+        if: env.CDC_APT_GPG_KEY != ''
+        run: |
+          set -euo pipefail
+          GNUPGHOME=$(mktemp -d); export GNUPGHOME
+          printf '%s\n' "$CDC_APT_GPG_KEY" | gpg --batch --import
+          key=$(gpg --batch --list-secret-keys --with-colons | awk -F: '$1 == "fpr" { print $10; exit }')
+          sudo apt-get install -y -qq apt-utils >/dev/null
+          CDC_APT_KEY=$key bash packaging/apt-repo.sh site dist/*.deb
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        if: env.CDC_APT_GPG_KEY != ''
+        with:
+          path: site
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        if: env.CDC_APT_GPG_KEY != ''

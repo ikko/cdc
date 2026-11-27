@@ -1,0 +1,10 @@
+target/
+dist/
+*.bak
+__pycache__/
+*.profraw
+.e2e.*/
+.remember/
+cdc.tar.gz
+INSIGHTS.md
+launch-todo.md

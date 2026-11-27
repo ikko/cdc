@@ -1,0 +1,3 @@
+# the project wraps at 120 columns (shell, docs, Rust alike)
+max_width = 120
+use_small_heuristics = "Max"
