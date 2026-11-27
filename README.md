@@ -1,7 +1,9 @@
 # cdc – change directory to the Current one
 
-`cdc name` jumps to the **newest** directory called `name` or `name.*` anywhere below your home: the current one of
-`project`, `project.1`, `project.2`. No training, no database to warm up: it works on the first call.
+**cd by name to the newest copy:** `project`, `project.1`, `project.2` → the one you work in now.
+
+`cdc name` jumps to the **newest** directory called `name` or `name.*` anywhere below your home. No training, no
+database to warm up: it works on the first call.
 
 ```
 ~$ cdc project            # -> ~/code/project.2   (newest of project, project.1, project.2)
