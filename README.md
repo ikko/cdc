@@ -2,10 +2,8 @@
 
 **cd by name to the newest copy:** `project`, `project.1`, `project.2` → the one you work in now.
 
-- `cdc name` jumps to the **newest** directory called `name` or `name.*` 
-- anywhere below your home.
-- No training, no database to warm up:
-  - it works on the first call.
+- `cdc name` jumps to the **newest** directory called `name` or `name.*` anywhere below your home.
+- No training, no database to warm up: it works on the first call.
 
 ```
 ~$ cdc project            # -> ~/code/project.2   (newest of project, project.1, project.2)
@@ -18,11 +16,11 @@
 
 **Why not [zoxide](https://github.com/ajeetdsouza/zoxide), [autojump](https://github.com/wting/autojump), [z](https://github.com/rupa/z)?**
 
-- They return where you *went* most often. 
+- They return where you *went* most often.
 - `cdc` returns what *exists*, newest first, so
   - a fresh clone or `project.3` wins immediately, and
   - a tree you never visited works too.
-  - Both kinds can coexist.
+- Both kinds can coexist.
 
 ## Install
 
@@ -30,46 +28,45 @@
 curl -fsSL https://raw.githubusercontent.com/ikko/cdc/main/install.sh | bash
 ```
 
-Then open a new shell. 
-- Works in **bash** (≥ 4.4) and **zsh**: the [installer](install.sh) sets up each one you have and
-- tells you if something else in your shell is already called `cdc`.
+Then open a new shell.
+- Works in **bash** (≥ 4.4) and **zsh**: the [installer](install.sh) sets up each one you have.
+- It tells you if something else in your shell is already called `cdc`.
 - It installs the latest [release](https://github.com/ikko/cdc/releases):
-  - prebuilt for Linux and macOS,
-  - no Rust needed
-    - where no binary fits, it builds with cargo.
+  - [prebuilt](#platforms) for Linux and macOS, no Rust needed;
+  - where no binary fits, it builds with cargo.
 - Updating and removing: [below](#update-and-uninstall).
 
-With `apt` on **Debian, Ubuntu** (amd64, arm64): 
+With `apt` on **Debian, Ubuntu** (amd64, arm64):
 - the package holds the engine and the man page;
-- a package cannot edit your rc file, so the last line is yours. Either the `.deb`:
+- a package cannot edit your rc file, so the last line is yours.
+
+Either the `.deb`:
 
 ```bash
 curl -fsSLO "https://github.com/ikko/cdc/releases/latest/download/cdc_$(dpkg --print-architecture).deb"
 sudo apt install "./cdc_$(dpkg --print-architecture).deb"
-echo 'eval "$(cdc-scan init bash)"' >> ~/.bashrc
-# zsh: 
-# echo 'eval "$(cdc-scan init zsh)"' >> ~/.zshrc
+echo 'eval "$(cdc-scan init bash)"' >>~/.bashrc
+# zsh: echo 'eval "$(cdc-scan init zsh)"' >>~/.zshrc
 ```
 
-or the signed apt repository, which `apt upgrade` then keeps current 
-- its key's fingerprint: `C8A3 7DED E5B6 84FC 85EA 32D4 5946 7FD3 DB4B 699D`; 
-- check with `gpg --show-keys /etc/apt/keyrings/cdc.asc`:
+or the signed apt repository, which `apt upgrade` then keeps current:
 
 ```bash
 sudo install -d /etc/apt/keyrings
 sudo curl -fsSLo /etc/apt/keyrings/cdc.asc https://ikko.github.io/cdc/cdc.asc
-printf 'Types: deb\nURIs: https://ikko.github.io/cdc\nSuites: stable\nComponents: main\nSigned-By: /etc/apt/keyrings/cdc.asc\n' |sudo tee /etc/apt/sources.list.d/cdc.sources
+printf 'Types: deb\nURIs: https://ikko.github.io/cdc\nSuites: stable\nComponents: main\nSigned-By: /etc/apt/keyrings/cdc.asc\n' | sudo tee /etc/apt/sources.list.d/cdc.sources
 sudo apt update && sudo apt install cdc
 echo 'eval "$(cdc-scan init bash)"' >>~/.bashrc
 ```
 
-(`tests/e2e/apt.sh` runs these lines against a local signed repository: install, `apt upgrade`, a wrong key refused.)
+- The key's fingerprint: `C8A3 7DED E5B6 84FC 85EA 32D4 5946 7FD3 DB4B 699D`;
+  check it after the download with `gpg --show-keys /etc/apt/keyrings/cdc.asc`.
+- `tests/e2e/apt.sh` runs these lines against a local signed repository: install, `apt upgrade`, a wrong key refused.
 
-**From source without the installer:** 
-- `cargo build --release` in `scanner/` (Rust ≥ 1.80, no dependencies),
-- put `cdc-scan` on your `PATH`, and
-- add `eval "$(cdc-scan init bash)"` to `~/.bashrc`
-- or `eval "$(cdc-scan init zsh)"` to `~/.zshrc`.
+**From source without the installer:**
+- `cargo build --release` in `scanner/` (Rust ≥ 1.80, no dependencies);
+- put `cdc-scan` on your `PATH`;
+- add `eval "$(cdc-scan init bash)"` to `~/.bashrc` (zsh: `eval "$(cdc-scan init zsh)"` to `~/.zshrc`).
 
 ## Usage
 
@@ -131,48 +128,46 @@ cdc() {   # the core of cdc: the newest dir named $1 or $1.* below $HOME
 | that is all | history `-`/`+` across shells, fzf picker, TAB completion, `-g`, `-r`, `-u` |
 
 ## Platforms
-prebuilt, checksummed binaries for 
+
+Prebuilt, checksummed binaries for
 - Linux
-  - x86_64/aarch64 (glibc and static musl),
-  - armv7 (32-bit Raspberry Pi OS) and
-  - riscv64 (these two tested under emulation only), and
+  - x86_64, aarch64: glibc and static musl;
+  - armv7 (32-bit Raspberry Pi OS) and riscv64: tested under emulation only;
 - macOS
-  - x86_64/arm64 (tested on macOS 15
-  - Intel and macOS 26 Apple Silicon).
-- Elsewhere the installer builds with cargo.
-- On Windows use WSL.
+  - x86_64, arm64: tested on macOS 15 (Intel) and macOS 26 (Apple Silicon).
+
+Elsewhere the installer builds with cargo. On Windows use WSL.
 
 ## Update and uninstall
 
 **Update**
-- `cdc -u` fetches the latest from where cdc came from (the release, or the git repository it was cloned from),
-- installs it in place and loads it into the running shell; `cdc -u <name>` then jumps.
-- A release download needs
-  - curl or wget;
-  - a git install that is current says "up to date" without cloning.
-- Rerunning an install line does the same:
-  - it finds the existing install (also one made with `--prefix`) and updates it,
-  - never a second copy beside it.
-  - From a clone, a newer version asks first (`-y` skips the question).
+- `cdc -u` fetches the latest release (with curl or wget), installs it in place and loads it into the running shell;
+  `cdc -u <name>` then jumps.
+- Rerunning the install line does the same: it finds the existing install (also one made with `--prefix`) and
+  updates it, never a second copy beside it.
 - A package updates with its manager.
 
 **Uninstall**
-- `bash ~/.local/share/cdc/install.sh --uninstall` removes the install directory and cdc's block from your rc files.
-  Nothing else was written.
+- `bash ~/.local/share/cdc/install.sh --uninstall` removes the install directory and cdc's block from your rc
+  files. Nothing else was written.
 - It keeps your data and names it: the cache, history and walk records (`~/.local/cdc.dirs`, `cdc.history`,
-  `cdc.walks`) and `~/.cdcignore`. `--uninstall --purge` removes these four as well, also later, with the
-  `install.sh` of a clone or release.
-- A package: `sudo apt remove cdc`, then delete the `eval "$(cdc-scan init …)"` line from your rc file; with the
-  repository also `sudo rm /etc/apt/sources.list.d/cdc.sources /etc/apt/keyrings/cdc.asc`. A package never touches
-  a home directory, so the four files stay until you delete them.
+  `cdc.walks`) and `~/.cdcignore`.
+  - `--uninstall --purge` removes these four as well.
+  - Later, when `install.sh` is gone:
+    `curl -fsSL https://raw.githubusercontent.com/ikko/cdc/main/install.sh | bash -s -- --uninstall --purge`
+- A package:
+  - `sudo apt remove cdc`, then delete the `eval "$(cdc-scan init …)"` line from your rc file;
+  - with the repository also `sudo rm /etc/apt/sources.list.d/cdc.sources /etc/apt/keyrings/cdc.asc`;
+  - a package never touches a home directory, so the four files stay until you delete them.
 
 Details: [docs/DETAILS.md#installsh](docs/DETAILS.md#installsh).
 
 ## More
-- [docs/DETAILS.md](docs/DETAILS.md) (semantics, platforms, speed, tests) ·
+
+- [docs/DETAILS.md](docs/DETAILS.md) (semantics, platforms, speed, tests)
 - [CONTRIBUTING.md](CONTRIBUTING.md)
 - [SECURITY.md](SECURITY.md) (reporting a vulnerability)
-- [releases](https://github.com/ikko/cdc/releases) (binaries, `.deb`, `cdc.tar.gz`;
-  -  verify with `gh attestation verify cdc.tar.gz -R ikko/cdc`)
+- [releases](https://github.com/ikko/cdc/releases) (binaries, `.deb`, `cdc.tar.gz`);
+  verify with `gh attestation verify cdc.tar.gz -R ikko/cdc`
 
 Licence: [Apache-2.0](LICENSE), © 2026 Miklos Beky <miklos.beky@gmail.com> ([NOTICE](NOTICE)).

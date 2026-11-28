@@ -115,7 +115,7 @@ if [ -n "$uninstall" ]; then
     [ -f "$f" ] || [ -L "$f" ] || continue   # never a directory
     if [ -n "$purge" ]; then rm -f -- "$f"; say "removed $f"; else kept="$kept $f"; fi
   done
-  [ -z "$kept" ] || say "kept:$kept (remove them too: bash install.sh --uninstall --purge)"
+  [ -z "$kept" ] || say "kept:$kept (remove them too: curl -fsSL https://raw.githubusercontent.com/ikko/cdc/main/install.sh | bash -s -- --uninstall --purge)"
   exit 0
 fi
 

@@ -254,7 +254,7 @@ mkstate() { mkdir -p "$W/h/.local"; for f in .local/cdc.dirs .local/cdc.history 
 mkstate; echo mine >"$W/h/.local/other"
 inst --purge;                    ok purge-alone "$? $(state) $([ -e "$(P)" ] && echo installed)" "2 4 installed"
 inst --uninstall;                ok uninstall-rc "$?" 0
-ok uninstall-keeps-state "$(state) $(grep -c "^cdc: kept: $W/h/.local/cdc.dirs $W/h/.local/cdc.history $W/h/.local/cdc.walks $W/h/.cdcignore (remove them too: bash install.sh --uninstall --purge)\$" "$W/out")" "4 1"
+ok uninstall-keeps-state "$(state) $(grep -c "^cdc: kept: $W/h/.local/cdc.dirs $W/h/.local/cdc.history $W/h/.local/cdc.walks $W/h/.cdcignore (remove them too: curl -fsSL https://raw.githubusercontent.com/ikko/cdc/main/install.sh | bash -s -- --uninstall --purge)\$" "$W/out")" "4 1"
 ok uninstall-link "$([ -L "$W/h/$BRC" ] && echo link)" link
 ok uninstall-block "$(blocks)" 0
 ok uninstall-prefix "$([ -e "$(P)" ] && echo exists || echo gone)" gone
